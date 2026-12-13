@@ -1,40 +1,55 @@
-
-import requests, os, random
+import requests, os
 
 TOKEN = os.environ['BOT_TOKEN']
 CHAT_ID = os.environ['CHAT_ID']
 
-def get_live_jobs():
-    jobs = []
-    # 1. RemoteOK - Live Remote Jobs
+# Tuzya Portfolio madhle khare keywords
+MUST_HAVE = ["linux", "kafka", "redis", "nginx", "aws", "production support", "technical operations", "fintech", "trading", "incident", "sre", "noc", "release", "operations lead", "team lead"]
+SENIOR_WORDS = ["senior", "lead", "manager", "head", "principal", "architect"]
+BLOCK = ["fresher", "junior", "intern", "0-1", "frontend", "react", "designer"]
+
+def score(title, desc):
+    text = (title + " " + desc).lower()
+    if any(b in text for b in BLOCK):
+        return 0
+    # Senior asel tarach ghe
+    if not any(s in text for s in SENIOR_WORDS):
+        return 0
+    s = 0
+    for k in MUST_HAVE:
+        if k in text:
+            s += 2
+    if "linux" in text: s += 3
+    if "kafka" in text or "redis" in text: s += 3
+    if "fintech" in text or "trading" in text: s += 3
+    return s
+
+def get_jobs():
+    final = []
+    # RemoteOK
     try:
         r = requests.get("https://remoteok.com/api", headers={"User-Agent": "Mozilla"}, timeout=15).json()
-        for j in r[1:50]:
-            title = j.get("position","").lower()
-            if any(k in title for k in ["linux","devops","operations","team lead","senior","sre","cloud","fintech"]):
-                jobs.append(f"🔥 *{j.get('position')}*\n🏢 {j.get('company')}\n📍 Remote | 💰 {j.get('salary_min','-')}-{j.get('salary_max','-')}\n🔗 {j.get('url')}")
-            if len(jobs) >= 4:
-                break
+        for j in r[1:100]:
+            sc = score(j.get("position",""), j.get("description","") + j.get("tags","") if isinstance(j.get("tags"), str) else "")
+            if sc >= 5:
+                final.append(f"🔥 *{j.get('position')}*\n🏢 {j.get('company')} | 📍 Remote\n🛠 Score: {sc} | Match: Linux/Kafka/Redis/AWS\n🔗 {j.get('url')}")
     except: pass
-
-    # 2. Arbeitnow - Live Jobs
+    # Arbeitnow
     try:
         r = requests.get("https://www.arbeitnow.com/api/job-board-api", timeout=15).json()
-        for j in r.get("data", [])[:50]:
-            title = j.get("title","").lower()
-            if any(k in title for k in ["linux","devops","operations","team lead","senior","sre"]):
-                jobs.append(f"🔥 *{j.get('title')}*\n🏢 {j.get('company_name')}\n📍 {j.get('location')}\n🔗 {j.get('url')}")
-            if len(jobs) >= 7:
-                break
+        for j in r.get("data", []):
+            sc = score(j.get("title",""), j.get("description",""))
+            if sc >= 5:
+                final.append(f"🔥 *{j.get('title')}*\n🏢 {j.get('company_name')} | 📍 {j.get('location')}\n🛠 Match: {j.get('title')}\n🔗 {j.get('url')}")
     except: pass
-    return jobs
+    return final[:7]
 
-live = get_live_jobs()
-if not live:
-    live = ["Aaj API madhe job nahi milala, udya parat try karu."]
+jobs = get_jobs()
+if not jobs:
+    jobs = ["Aaj tuzya stack che Senior job API madhe nahi milale.\nUdya 9 vajta parat check karu.\n\nTip: LinkedIn var 'Linux Kafka Team Lead' search kar."]
 
-msg = "🔥 *LIVE Senior + Team Lead Jobs | Aajche Khare Jobs*\n\n" + "\n\n---\n\n".join(live[:7]) + "\n\n---\n👨‍💼 *Rohit Wadgaonkar | Team Lead - Technical Operations*\n🌐 rohitw.publicvm.com"
+msg = "🎯 *Tuzya Profile Sathi Jobs | Rohit Wadgaonkar*\n*Stack: Linux | Kafka | Redis | Nginx | AWS | FinTech Trading*\n\n" + "\n\n---\n\n".join(jobs) + "\n\n---\n🌐 rohitw.publicvm.com"
 
 url = f"https://api.telegram.org/bot{TOKEN}/sendMessage"
 requests.post(url, data={"chat_id": CHAT_ID, "text": msg, "parse_mode": "Markdown"})
-print("Live Sent!")
+print("Sent Filtered!")
